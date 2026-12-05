@@ -221,3 +221,51 @@ async def test_child_progress_serialization(db_session: AsyncSession, test_conce
     assert d["child_id"] is not None
     assert d["concept_id"] == test_concept.id
     assert isinstance(d["updated_at"], str)
+
+@pytest.mark.asyncio
+async def test_update_child_progress_endpoint_lifecycle(session_maker, test_concept: Concept):
+    """PATCH-style update endpoint sets started_at/completed_at via the route."""
+    from app.api.routes.child_progress import update_child_progress
+    from app.core.database import get_db
+
+    async def _get_test_db():
+        async with _test_db_context() as db:
+            yield db
+
+    app.dependency_overrides[get_db] = _get_test_db
+    try:
+        # Create a fresh entry via the create route logic
+        async with session_maker() as session:
+            progress = ChildProgress(
+                id=str(uuid4()),
+                child_id=str(uuid4()),
+                concept_id=test_concept.id,
+                state=ChildProgressState.not_started,
+            )
+            session.add(progress)
+            await session.commit()
+            await session.refresh(progress)
+            pid = progress.id
+
+        # learning -> started_at set, completed_at None
+        async with session_maker() as session:
+            updated = await update_child_progress(pid, ChildProgressState.learning, session)
+        assert updated["state"] == "learning"
+        assert updated["started_at"] is not None
+        assert updated["completed_at"] is None
+
+        # known -> completed_at set
+        async with session_maker() as session:
+            updated = await update_child_progress(pid, ChildProgressState.known, session)
+        assert updated["state"] == "known"
+        assert updated["started_at"] is not None
+        assert updated["completed_at"] is not None
+
+        # not_started -> reset both
+        async with session_maker() as session:
+            updated = await update_child_progress(pid, ChildProgressState.not_started, session)
+        assert updated["state"] == "not_started"
+        assert updated["started_at"] is None
+        assert updated["completed_at"] is None
+    finally:
+        app.dependency_overrides.clear()

@@ -1,6 +1,17 @@
 # Changelog
 
+## 1.10.0 — work-in-progress checkpoint
+
+Partial code published for continued development. Known issues: STATUS.md.
+
 ## 1.9.0 — work-in-progress checkpoint
+## 1.9.1 — learning-progress-tracker completed
+- Child learning progress tracker (Issue #16) fully implemented
+  - Backend: ChildProgress model with 4 states (not_started, learning, known, evidence_assessed)
+  - API: CRUD + stats endpoints for child progress
+  - Frontend: ChildProgress.tsx with state filtering, view modes, per-child profiles
+  - Tests: 8 passing backend tests covering all states and operations
+
 
 Partial code published for continued development. Known issues: STATUS.md.
 

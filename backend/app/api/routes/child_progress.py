@@ -75,14 +75,20 @@ async def create_child_progress(
     )
     existing = existing_result.scalar_one_or_none()
 
+    now = datetime.now(timezone.utc)
     if existing:
-        # Update existing
+        # Update existing (acts as a reset of the child/concept progress).
         existing.state = state
-        if state in (ChildProgressState.learning,):
-            existing.started_at = datetime.now(timezone.utc) if existing.started_at else datetime.now(timezone.utc)
-        else:
+        if state == ChildProgressState.not_started:
             existing.started_at = None
-        existing.updated_at = datetime.now(timezone.utc)
+            existing.completed_at = None
+        elif state == ChildProgressState.learning:
+            existing.started_at = existing.started_at or now
+            existing.completed_at = None
+        else:  # known, evidence_assessed
+            existing.started_at = existing.started_at or now
+            existing.completed_at = existing.completed_at or now
+        existing.updated_at = now
         await db.commit()
         await db.refresh(existing)
         return existing.to_dict()
@@ -93,8 +99,16 @@ async def create_child_progress(
             child_id=child_id,
             concept_id=concept_id,
             state=state,
-            started_at=datetime.now(timezone.utc) if state == ChildProgressState.learning else None,
-            updated_at=datetime.now(timezone.utc),
+            started_at=now if state in (
+                ChildProgressState.learning,
+                ChildProgressState.known,
+                ChildProgressState.evidence_assessed,
+            ) else None,
+            completed_at=now if state in (
+                ChildProgressState.known,
+                ChildProgressState.evidence_assessed,
+            ) else None,
+            updated_at=now,
         )
         db.add(progress)
         await db.commit()
@@ -117,13 +131,23 @@ async def update_child_progress(
         raise HTTPException(status_code=404, detail="Child progress not found")
 
     progress.state = state
-    if state == ChildProgressState.learning:
+    now = datetime.now(timezone.utc)
+    if state == ChildProgressState.not_started:
+        # Reset: a concept back to not_started has no start/completion evidence.
+        progress.started_at = None
+        progress.completed_at = None
+    elif state == ChildProgressState.learning:
         if not progress.started_at:
-            progress.started_at = datetime.now(timezone.utc)
+            progress.started_at = now
+        # Moving back to learning clears any prior completion evidence.
+        progress.completed_at = None
     elif state in (ChildProgressState.known, ChildProgressState.evidence_assessed):
-        progress.completed_at = datetime.now(timezone.utc)
+        if not progress.started_at:
+            progress.started_at = now
+        if not progress.completed_at:
+            progress.completed_at = now
 
-    progress.updated_at = datetime.now(timezone.utc)
+    progress.updated_at = now
     await db.commit()
     await db.refresh(progress)
     return progress.to_dict()

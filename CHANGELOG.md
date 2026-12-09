@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.11.0 — work-in-progress checkpoint
+
+Partial code published for continued development. Known issues: STATUS.md.
+
+## 1.10.1 — work-in-progress checkpoint
+
+- Child learning progress tracker (Issue #16) enhanced with state transition edge case tests
+  - Added test for `known -> evidence_assessed -> learning` timestamp handling
+  - All 18 backend tests pass (was 17)
+  - Updated `backend/tests/test_child_progress.py` with new transition test
+
+Partial code published for continued development. Known issues: STATUS.md.
+
 ## 1.10.0 — work-in-progress checkpoint
 
 Partial code published for continued development. Known issues: STATUS.md.
@@ -100,11 +113,3 @@ All notable changes to this project will be documented in this file.
 - README with architecture diagram, install/run/test steps
 - portfolio.json with project metadata
 - .env.example with configuration template
-</arg_key>
-<arg_key=i</arg_key>
-<arg_value>Update CHANGELOG.md with taxonomy service fixes
-## 1.5.0 — work-in-progress checkpoint
-
-- Added age_min/age_max fields to Domain model (custom domain age/difficulty ranges)
-- Updated Domain API to accept age_min/age_max parameters
-- Updated PLAN.md, STATUS.md, and feature-plan.json to reflect in_progress status

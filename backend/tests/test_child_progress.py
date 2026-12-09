@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 """Tests for child learning progress tracker (Issue #16)."""
 import pytest
 from httpx import AsyncClient, ASGITransport
@@ -269,3 +270,61 @@ async def test_update_child_progress_endpoint_lifecycle(session_maker, test_conc
         assert updated["completed_at"] is None
     finally:
         app.dependency_overrides.clear()
+
+@pytest.mark.asyncio
+async def test_child_progress_known_to_evidence_assessed_then_learning(db_session: AsyncSession, test_concept: Concept):
+    """Test transitioning from known -> evidence_assessed -> learning with timestamp handling."""
+    progress = ChildProgress(
+        id=str(uuid4()),
+        child_id=str(uuid4()),
+        concept_id=test_concept.id,
+        state=ChildProgressState.known,
+        started_at=datetime.now(timezone.utc),
+        completed_at=datetime.now(timezone.utc),
+    )
+    db_session.add(progress)
+    await db_session.flush()
+
+    # known -> evidence_assessed: timestamps should be preserved
+    async with session_maker() as session:
+        updated = await update_child_progress(progress.id, ChildProgressState.evidence_assessed, session)
+    assert updated["state"] == "evidence_assessed"
+    assert updated["started_at"] is not None
+    assert updated["completed_at"] is not None
+
+    # evidence_assessed -> learning: completed_at should be cleared, started_at preserved
+    async with session_maker() as session:
+        updated = await update_child_progress(progress.id, ChildProgressState.learning, session)
+    assert updated["state"] == "learning"
+    assert updated["started_at"] is not None
+    assert updated["completed_at"] is None
+
+@pytest.mark.asyncio
+async def test_child_progress_known_to_evidence_assessed_then_learning(db_session: AsyncSession, test_concept: Concept):
+    """Test transitioning from known -> evidence_assessed -> learning with timestamp handling."""
+    from datetime import datetime, timezone
+    from app.models.child_progress import ChildProgressState
+    from app.api.routes.child_progress import update_child_progress
+
+    progress = ChildProgress(
+        id=str(uuid4()),
+        child_id=str(uuid4()),
+        concept_id=test_concept.id,
+        state=ChildProgressState.known,
+        started_at=datetime.now(timezone.utc),
+        completed_at=datetime.now(timezone.utc),
+    )
+    db_session.add(progress)
+    await db_session.flush()
+
+    # known -> evidence_assessed: timestamps should be preserved
+    updated = await update_child_progress(progress.id, ChildProgressState.evidence_assessed, db_session)
+    assert updated["state"] == "evidence_assessed"
+    assert updated["started_at"] is not None
+    assert updated["completed_at"] is not None
+
+    # evidence_assessed -> learning: completed_at should be cleared, started_at preserved
+    updated = await update_child_progress(progress.id, ChildProgressState.learning, db_session)
+    assert updated["state"] == "learning"
+    assert updated["started_at"] is not None
+    assert updated["completed_at"] is None

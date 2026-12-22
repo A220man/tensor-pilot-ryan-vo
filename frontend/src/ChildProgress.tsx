@@ -39,9 +39,33 @@ interface ChildProgressProps {
   initialChildId?: string
 }
 
+// Storage keys
+const STORAGE_KEYS = {
+  childId: 'tensor-pilot-child-id',
+  profiles: 'tensor-pilot-child-profiles',
+} as const
+
 export function ChildProgress({ initialChildId }: ChildProgressProps) {
-  const [childId, setChildId] = useState<string>(initialChildId || 'child-1')
-  const [profiles, setProfiles] = useState<ChildProfile[]>([])
+  // Persisted child ID: localStorage takes priority, fallback to prop, then default
+  const [childId, setChildId] = useState<string>(() => {
+    try {
+      const stored = localStorage.getItem(STORAGE_KEYS.childId)
+      return stored ? stored : (initialChildId || 'child-1')
+    } catch {
+      return initialChildId || 'child-1'
+    }
+  })
+
+  // Persisted profiles: rehydrate from localStorage on mount
+  const [profiles, setProfiles] = useState<ChildProfile[]>(() => {
+    try {
+      const stored = localStorage.getItem(STORAGE_KEYS.profiles)
+      return stored ? JSON.parse(stored) : []
+    } catch {
+      return []
+    }
+  })
+
   const [entries, setEntries] = useState<ChildProgressEntry[]>([])
   const [stats, setStats] = useState<ProgressStats | null>(null)
   const [loading, setLoading] = useState(true)
@@ -52,6 +76,12 @@ export function ChildProgress({ initialChildId }: ChildProgressProps) {
   const [filterConcept, setFilterConcept] = useState<string | null>(null)
 
   useEffect(() => {
+    // Persist child ID selection to localStorage
+    try {
+      localStorage.setItem(STORAGE_KEYS.childId, childId)
+    } catch {
+      // Ignore storage errors (private browsing, quotas, etc.)
+    }
     loadData()
   }, [childId])
 
@@ -87,10 +117,18 @@ export function ChildProgress({ initialChildId }: ChildProgressProps) {
         }
       })
 
+      // Persist profiles to localStorage
+      const derivedProfiles = [
+        ...new Set(entriesWithInfo.map((e: any) => ({ child_id: e.child_id, child_name: `Child ${e.child_id}` }))),
+      ]
+      try {
+        localStorage.setItem(STORAGE_KEYS.profiles, JSON.stringify(derivedProfiles))
+      } catch {
+        // Ignore storage errors
+      }
+
       setEntries(entriesWithInfo)
-      setProfiles(
-        [...new Set(entriesWithInfo.map((e: any) => ({ child_id: e.child_id, child_name: `Child ${e.child_id}` })))]
-      )
+      setProfiles(derivedProfiles)
 
       const byState: Record<string, number> = { not_started: 0, learning: 0, known: 0, evidence_assessed: 0 }
       const bySubject: Record<string, number> = {}
@@ -335,9 +373,6 @@ export function ChildProgress({ initialChildId }: ChildProgressProps) {
           style={{ padding: '0.25rem 0.5rem', marginLeft: '0.5rem' }}
         >
           <option value="">All Subjects</option>
-          {['Math', 'Science', 'Language', 'History'].map((s: string) => (
-            <option key={s} value={s}>{s}</option>
-          ))}
         </select>
       </div>
 
